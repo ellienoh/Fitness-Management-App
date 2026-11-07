@@ -1,4 +1,38 @@
-.counter {
+#header-container {
+  text-align: center;
+  margin-top: 50px;
+  margin-bottom: 50px;
+}
+
+h1, p {
+  text-align: center;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* This css came from the Vite template, I plan on replacing later */
+
+/* .counter {
   font-size: 16px;
   padding: 5px 10px;
   border-radius: 5px;
@@ -181,4 +215,4 @@
     right: 0;
     border-right-color: var(--border);
   }
-}
+} */
