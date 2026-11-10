@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import './App.css';
-
-// the command I used to create vite react: npm create vite@latest react-with-flask -- --template react
+import { apiRequest } from './api.js';
+import DailyLogsView from './components/DailyLogsView.jsx';
+import ExerciseMovesView from './components/ExerciseMovesView.jsx';
+import FoodItemsView from './components/FoodItemsView.jsx';
 
 function App() {
   const [loading, setLoading] = useState(false);
@@ -12,8 +14,13 @@ function App() {
     average_water_liters: null,
     average_mood: null,
   });
+  const [todayExists, setTodayExists] = useState(null);
+  const [foods, setFoods] = useState([]);
+  const [exerciseMoves, setExerciseMoves] = useState([]);
   const [filterQuery, setFilterQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('date_desc');
+  const [refreshes, setRefreshes] = useState(0);
+  const [activeView, setActiveView] = useState('daily_logs');
 
   useEffect(() => {
     let cancelled = false;
@@ -24,80 +31,89 @@ function App() {
       searchParams.set('sort', sortOrder);
 
       try {
-        const response = await fetch(`/api/daily_logs?${searchParams.toString()}`);
-        if (!response.ok) {
-          const responseError = await response.json();
-          throw new Error(responseError.error || `Error fetching daily logs: ${response.statusText}`);
-        }
-        const data = await response.json();
+        const data = await apiRequest(`/api/daily_logs?${searchParams.toString()}`);
         if (!Array.isArray(data.daily_logs) || !data.report) {
           throw new Error('Invalid response from daily logs API.');
         }
         if (!cancelled) {
           setDailyLogs(data.daily_logs);
           setDailyLogReport(data.report);
+          setTodayExists(data.today_exists);
         }
-      } catch (error) {
-        console.error('Error fetching daily logs:', error);
-        if (!cancelled) {
-          setError(error.message);
-        }
+      } catch (fetchError) {
+        console.error('Error fetching daily logs:', fetchError);
+        if (!cancelled) setError(fetchError.message);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
-    }
+    };
     fetchDailyLogs();
     return () => {
       cancelled = true;
     };
-  }, [filterQuery, sortOrder]);
+  }, [filterQuery, sortOrder, refreshes]);
 
-  
-  async function handleAddLog(e) {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const logData = {
-      date: formData.get('date'),
-      mood: formData.get('mood'),
-      steps: parseInt(formData.get('steps'), 10),
-      water_liters: parseFloat(formData.get('water_liters')),
-      note: formData.get('note'),
-    };
-
-    try {
-      const res = await fetch(`/api/daily_logs`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(logData),
-      });
-      if (!res.ok) {
-        throw new Error(`Error adding daily log: ${res.statusText}`);
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchCatalogs() {
+      try {
+        const [foodData, moveData] = await Promise.all([
+          apiRequest('/api/foods'),
+          apiRequest('/api/exercise_moves'),
+        ]);
+        if (!cancelled) {
+          setFoods(foodData.foods);
+          setExerciseMoves(moveData.exercise_moves);
+        }
+      } catch (fetchError) {
+        console.error('Error fetching foods and exercise moves:', fetchError);
+        if (!cancelled) setError(fetchError.message);
       }
-      e.target.reset();
-    } catch (error) {
-      console.error('Error adding daily log:', error);
-      setError(error.message);
+    }
+    fetchCatalogs();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshes]);
+
+  async function runMutation(action) {
+    setError(null);
+    try {
+      await action();
+      setRefreshes((previousRefresh) => previousRefresh + 1);
+      return true;
+    } catch (mutationError) {
+      console.error('Error updating daily log details:', mutationError);
+      setError(mutationError.message);
+      return false;
     }
   }
 
-  function handleFilterChange(e) {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+  async function handleAddLog(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const saved = await runMutation(() => apiRequest('/api/daily_logs', 'POST', {
+      date: data.get('date'),
+      mood: data.get('mood'),
+      steps: Number(data.get('steps')),
+      water_liters: Number(data.get('water_liters')),
+      note: data.get('note'),
+    }));
+    if (saved) form.reset();
+  }
+
+  function handleFilterChange(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
     const searchParams = new URLSearchParams();
     ['start_date', 'end_date', 'min_steps', 'max_steps', 'min_water', 'max_water']
       .forEach((name) => {
-        const value = formData.get(name)?.toString().trim();
-        if (value) {
-          searchParams.set(name, value);
-        }
+        const value = data.get(name)?.toString().trim();
+        if (value) searchParams.set(name, value);
       });
     setFilterQuery(searchParams.toString());
   }
-
 
   return (
     <>
@@ -109,155 +125,58 @@ function App() {
         <p>CSS and UI is not very good, will improve later</p>
       </div>
       <div className="content-container">
-        <div className="add-log-container">
-          <h2>Add Daily Log</h2>
-          <form className="add-log-form" onSubmit={handleAddLog}>
-            <div className="add-log-regular">
-              <label>
-                Date:
-                <input type="date" name="date" required />
-              </label>
-              <label>
-                Mood:
-                <select name="mood" required>
-                  <option value="">Select mood</option>
-                  <option value="bad">Bad</option>
-                  <option value="poor">Poor</option>
-                  <option value="average">Average</option>
-                  <option value="good">Good</option>
-                  <option value="great">Great</option>
-                </select>
-              </label>
-              <label>
-                Steps:
-                <input type="number" min="0" name="steps" required />
-              </label>
-              <label>
-                Water Intake (liters):
-                <input type="number" min="0" step="0.1" name="water_liters" required />
-              </label>
-              <label>
-                Note:
-                <textarea name="note" />
-              </label>
-            </div>
-            <div className="add-log-sleep">
-              <button type="button" onClick={(e) => {
-                e.preventDefault();
-                const sleepFields = document.querySelector('.add-log-sleep-fields');
-                sleepFields.style.display = sleepFields.style.display === 'none' ? 'block' : 'none';
-              }}>
-                Add Sleep Log
-              </button>
-              <div className="add-log-sleep-fields" style={{ display: 'none' }}>
-                <label>
-                  Sleep Quality:
-                  <select name="sleep_quality">
-                    <option value="">Select quality</option>
-                    <option value="bad">Bad</option>
-                    <option value="poor">Poor</option>
-                    <option value="average">Average</option>
-                    <option value="good">Good</option>
-                    <option value="great">Great</option>
-                  </select>
-                </label>
-                <label>
-                  Sleep Start:
-                  <input type="time" name="sleep_start" />
-                </label>
-                <label>
-                  Sleep End:
-                  <input type="time" name="sleep_end" />
-                </label>
-              </div>
-            </div>
-            <button type="submit">Add Log</button>
-          </form>
-        </div>
-        <div className="daily-logs-container">
-          <div className="daily-logs-header">
-            <h2>Daily Logs</h2>
-            <select
-              className="sort-dropdown"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-            >
-              <option value="date_desc">Sort by Date (Newest First)</option>
-              <option value="date_asc">Sort by Date (Oldest First)</option>
-            </select>
-          </div>
-          {error && <p className="error">{error}</p>}
-          <div className="daily-logs-results">
-            <div className="daily-logs-listing">
-              <form className="daily-logs-filter" onSubmit={handleFilterChange}>
-                <label>
-                  From:
-                  <input className="filter-dropdown" type="date" name="start_date" />
-                </label>
-                <label>
-                  To:
-                  <input className="filter-dropdown" type="date" name="end_date" />
-                </label>
-                <label>
-                  Minimum steps:
-                  <input className="filter-dropdown" type="number" min="0" name="min_steps" />
-                </label>
-                <label>
-                  Maximum steps:
-                  <input className="filter-dropdown" type="number" min="0" name="max_steps" />
-                </label>
-                <label>
-                  Minimum water (liters):
-                  <input className="filter-dropdown" type="number" min="0" step="0.1" name="min_water" />
-                </label>
-                <label>
-                  Maximum water (liters):
-                  <input className="filter-dropdown" type="number" min="0" step="0.1" name="max_water"/>
-                </label>
-                <button type="submit">Apply Filters</button>
-                <button type="button" onClick={(e) => {e.currentTarget.form.reset(); setFilterQuery('');}}>Clear Filters</button>
-              </form>
-              {loading ? <p>Loading daily logs...</p> : dailyLogs.length === 0 ? (
-                <p>No daily logs match these filters.</p>
-              ) : dailyLogs.map((log) => (
-                <div className="daily-log" key={log.date}>
-                  <h3>{log.date}</h3>
-                  <div className="daily-log-details">
-                    <p>Mood: {log.mood}</p>
-                    <p>Steps: {log.steps}</p>
-                    <p>Water Intake: {log.water_liters} liters</p>
-                    <p>Note: {log.note || "No note added."}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="daily-logs-report">
-              <h3>Filtered Summary</h3>
-              <p>
-                Average steps:{' '}
-                {dailyLogReport.average_steps === null
-                  ? 'N/A'
-                  : dailyLogReport.average_steps.toLocaleString()}
-              </p>
-              <p>
-                Average water:{' '}
-                {dailyLogReport.average_water_liters === null
-                  ? 'N/A'
-                  : `${dailyLogReport.average_water_liters} liters`}
-              </p>
-              <p>
-                Average mood (1 = bad, 5 = great):{' '}
-                {dailyLogReport.average_mood === null
-                  ? 'N/A'
-                  : `${dailyLogReport.average_mood} / 5`}
-              </p>
-            </div>
-          </div>
-        </div>
+        <nav className="view-navigation" aria-label="Fitness tracker views">
+          <button
+            type="button"
+            className="view-button"
+            aria-pressed={activeView === 'daily_logs'}
+            onClick={() => setActiveView('daily_logs')}
+          >
+            Daily Logs
+          </button>
+          <button
+            type="button"
+            className="view-button"
+            aria-pressed={activeView === 'exercise_moves'}
+            onClick={() => setActiveView('exercise_moves')}
+          >
+            Exercise Moves
+          </button>
+          <button
+            type="button"
+            className="view-button"
+            aria-pressed={activeView === 'food_items'}
+            onClick={() => setActiveView('food_items')}
+          >
+            Food Items
+          </button>
+        </nav>
+        {error && <p className="error">{error}</p>}
+        {activeView === 'daily_logs' && (
+          <DailyLogsView
+            todayExists={todayExists}
+            dailyLogs={dailyLogs}
+            dailyLogReport={dailyLogReport}
+            loading={loading}
+            foods={foods}
+            exerciseMoves={exerciseMoves}
+            runMutation={runMutation}
+            sortOrder={sortOrder}
+            onSortOrderChange={setSortOrder}
+            onAddLog={handleAddLog}
+            onFilterChange={handleFilterChange}
+            onClearFilters={() => setFilterQuery('')}
+          />
+        )}
+        {activeView === 'exercise_moves' && (
+          <ExerciseMovesView exerciseMoves={exerciseMoves} runMutation={runMutation} />
+        )}
+        {activeView === 'food_items' && (
+          <FoodItemsView foods={foods} runMutation={runMutation} />
+        )}
       </div>
-
     </>
-  )
+  );
 }
 
 export default App;

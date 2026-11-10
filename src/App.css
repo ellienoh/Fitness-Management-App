@@ -2,32 +2,73 @@
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
-  align-items: left;
+  align-items: stretch;
   gap: 20px;
+}
+
+.navbar,
+.header-container,
+.content-container {
+  width: min(1200px, calc(100% - 32px));
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.view-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.add-log-container {
+  margin-bottom: 24px;
+}
+
+.add-log-regular {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  align-items: end;
 }
 
 .daily-logs-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
+}
+
+.daily-logs-container {
+  min-width: 0;
 }
 
 .daily-logs-results {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  align-items: start;
+  gap: 24px;
 }
 
 .daily-logs-listing {
-  flex: 1 1 400px;
+  min-width: 0;
+}
+
+.daily-logs-filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.daily-logs-report {
+  position: sticky;
+  top: 16px;
 }
 
 .daily-log {
-  display: flex;
-  flex-direction: row;
-  gap: 20px;
-  align-items: center;
+  display: block;
   margin-bottom: 20px;
   padding: 10px;
   border: 1px solid #ccc;
@@ -35,12 +76,88 @@
   background-color: #f9f9f9;
 }
 
+.daily-log > summary {
+  cursor: pointer;
+}
+
+.daily-log > summary h3 {
+  margin-top: 0;
+}
+
 .daily-log-details {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.daily-log-expanded {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 20px;
+}
+
+.daily-log-expanded > section {
+  min-width: 0;
+}
+
+.daily-log-expanded form {
+  display: grid;
+  gap: 12px;
+}
+
+.daily-log-expanded label {
+  display: grid;
+  gap: 4px;
+}
+
+.food-items-header,
+.exercise-moves-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.food-items-container table {
+  width: 100%;
+  margin-bottom: 20px;
+  border-collapse: collapse;
+}
+
+.food-items-container th,
+.food-items-container td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.food-items-container td form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.exercise-moves-container > form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: end;
+  gap: 12px;
 }
 
 .add-log-sleep {
   margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+  .daily-logs-results,
+  .daily-log-expanded {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .daily-logs-report {
+    position: static;
+  }
 }
