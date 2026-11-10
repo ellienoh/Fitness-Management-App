@@ -1,10 +1,46 @@
-#header-container {
-  text-align: center;
-  margin-top: 50px;
-  margin-bottom: 50px;
+.add-log-form {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: left;
+  gap: 20px;
 }
 
-h1, p {
-  text-align: center;
+.daily-logs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
+.daily-logs-results {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.daily-logs-listing {
+  flex: 1 1 400px;
+}
+
+.daily-log {
+  display: flex;
+  flex-direction: row;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background-color: #f9f9f9;
+}
+
+.daily-log-details {
+  display: flex;
+  flex-direction: row;
+  gap: 20px;
+}
+
+.add-log-sleep {
+  margin-top: 20px;
+}
