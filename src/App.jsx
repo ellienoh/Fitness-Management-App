@@ -14,7 +14,7 @@ function App() {
     average_water_liters: null,
     average_mood: null,
   });
-  const [todayExists, setTodayExists] = useState(null);
+  const [todayExists, setTodayExists] = useState(false);
   const [foods, setFoods] = useState([]);
   const [exerciseMoves, setExerciseMoves] = useState([]);
   const [filterQuery, setFilterQuery] = useState('');
@@ -94,7 +94,6 @@ function App() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const saved = await runMutation(() => apiRequest('/api/daily_logs', 'POST', {
-      date: data.get('date'),
       mood: data.get('mood'),
       steps: Number(data.get('steps')),
       water_liters: Number(data.get('water_liters')),
@@ -107,7 +106,19 @@ function App() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const searchParams = new URLSearchParams();
-    ['start_date', 'end_date', 'min_steps', 'max_steps', 'min_water', 'max_water']
+    [
+      'start_date',
+      'end_date',
+      'min_steps',
+      'max_steps',
+      'min_water',
+      'max_water',
+      'mood',
+      'min_sleep_duration',
+      'max_sleep_duration',
+      'min_exercise_duration',
+      'max_exercise_duration',
+    ]
       .forEach((name) => {
         const value = data.get(name)?.toString().trim();
         if (value) searchParams.set(name, value);

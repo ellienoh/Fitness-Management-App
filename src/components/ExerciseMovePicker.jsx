@@ -5,6 +5,14 @@ function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
   const [selectedIds, setSelectedIds] = useState(
     initialSelection.map((move) => String(move.id)),
   );
+  const [durations, setDurations] = useState(
+    Object.fromEntries(
+      initialSelection.map((move) => [
+        String(move.id),
+        move.duration_minutes === undefined ? '' : String(move.duration_minutes),
+      ]),
+    ),
+  );
   const searchTerms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matchingMoves = exerciseMoves.filter((move) => {
     const searchableText = `${move.name} ${move.body_focus}`.toLocaleLowerCase();
@@ -15,11 +23,18 @@ function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
   );
 
   function toggleMove(moveId) {
-    setSelectedIds((selected) => (
-      selected.includes(String(moveId))
-        ? selected.filter((id) => id !== String(moveId))
-        : [...selected, String(moveId)]
-    ));
+    const id = String(moveId);
+    if (selectedIds.includes(id)) {
+      setSelectedIds((selected) => selected.filter((selectedId) => selectedId !== id));
+      setDurations((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+    } else {
+      setDurations((current) => ({ ...current, [id]: '' }));
+      setSelectedIds((selected) => [...selected, id]);
+    }
   }
 
   return (
@@ -37,8 +52,25 @@ function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
         <input key={id} type="hidden" name="move_ids" value={id} />
       ))}
       <p>
-        Selected moves: {selectedMoves.map((move) => move.name).join(', ') || 'None'}
+        Selected move durations (minutes):
       </p>
+      {selectedMoves.length === 0 && <p>No moves selected.</p>}
+      {selectedMoves.map((move) => (
+        <label key={move.id}>
+          {move.name} duration (minutes):
+          <input
+            type="number"
+            name={`duration_minutes_${move.id}`}
+            min="1"
+            value={durations[String(move.id)] ?? ''}
+            onChange={(event) => {
+              const { value } = event.target;
+              setDurations((current) => ({ ...current, [String(move.id)]: value }));
+            }}
+            required
+          />
+        </label>
+      ))}
       {matchingMoves.length === 0 ? (
         <p>No exercise moves match this search.</p>
       ) : (

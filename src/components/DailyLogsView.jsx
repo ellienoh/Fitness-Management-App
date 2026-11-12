@@ -1,5 +1,11 @@
 import { MOODS } from '../constants.js';
+import { apiRequest } from '../api.js';
 import DailyLogDetails from './DailyLogDetails.jsx';
+
+function formatMetric(value, unit = '') {
+  if (value === null || value === undefined) return 'N/A';
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ''}`;
+}
 
 function DailyLogsView({
   todayExists,
@@ -15,17 +21,21 @@ function DailyLogsView({
   onFilterChange,
   onClearFilters,
 }) {
+  async function deleteDailyLog(event, logDate) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (window.confirm(`Delete the daily log for ${logDate} and all its details?`)) {
+      await runMutation(() => apiRequest(`/api/daily_logs/${logDate}`, 'DELETE'));
+    }
+  }
+
   return (
     <>
-        {todayExists === false && (
+        {!todayExists ? (
           <div className="add-log-container">
             <h2>Add Daily Log</h2>
             <form className="add-log-form" onSubmit={onAddLog}>
               <div className="add-log-regular">
-                <label>
-                  Date:
-                  <input type="date" name="date" required />
-                </label>
                 <label>
                   Mood:
                   <select name="mood" required defaultValue="">
@@ -49,7 +59,7 @@ function DailyLogsView({
               <button type="submit">Add Log</button>
             </form>
           </div>
-        )}
+        ) : <p>Today's log already exists.</p>}
         <div className="daily-logs-container">
           <div className="daily-logs-header">
             <h2>Daily Logs</h2>
@@ -90,6 +100,49 @@ function DailyLogsView({
                   Maximum water (liters):
                   <input className="filter-dropdown" type="number" min="0" step="0.1" name="max_water" />
                 </label>
+                <label>
+                  Mood:
+                  <select className="filter-dropdown" name="mood" defaultValue="">
+                    <option value="">Any mood</option>
+                    {MOODS.map((mood) => <option key={mood} value={mood}>{mood}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Minimum sleep duration (minutes):
+                  <input
+                    className="filter-dropdown"
+                    type="number"
+                    min="0"
+                    name="min_sleep_duration"
+                  />
+                </label>
+                <label>
+                  Maximum sleep duration (minutes):
+                  <input
+                    className="filter-dropdown"
+                    type="number"
+                    min="0"
+                    name="max_sleep_duration"
+                  />
+                </label>
+                <label>
+                  Minimum exercise duration (minutes):
+                  <input
+                    className="filter-dropdown"
+                    type="number"
+                    min="0"
+                    name="min_exercise_duration"
+                  />
+                </label>
+                <label>
+                  Maximum exercise duration (minutes):
+                  <input
+                    className="filter-dropdown"
+                    type="number"
+                    min="0"
+                    name="max_exercise_duration"
+                  />
+                </label>
                 <button type="submit">Apply Filters</button>
                 <button
                   type="button"
@@ -106,11 +159,12 @@ function DailyLogsView({
                 <details className="daily-log" key={log.date} style={{ display: 'block' }}>
                   <summary>
                     <h3>{log.date}</h3>
-                    <div className="daily-log-details">
-                      <p>Mood: {log.mood || 'Not set'}</p>
-                      <p>Steps: {log.steps}</p>
-                      <p>Water Intake: {log.water_liters} liters</p>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => deleteDailyLog(event, log.date)}
+                    >
+                      Delete daily log
+                    </button>
                   </summary>
                   <DailyLogDetails
                     log={log}
@@ -124,22 +178,51 @@ function DailyLogsView({
             <div className="daily-logs-report">
               <h3>Filtered Summary</h3>
               <p>
-                Average steps:{' '}
-                {dailyLogReport.average_steps === null
-                  ? 'N/A'
-                  : dailyLogReport.average_steps.toLocaleString()}
+                Steps: average {formatMetric(dailyLogReport.average_steps)} · total{' '}
+                {formatMetric(dailyLogReport.total_steps)}
               </p>
               <p>
-                Average water:{' '}
-                {dailyLogReport.average_water_liters === null
-                  ? 'N/A'
-                  : `${dailyLogReport.average_water_liters} liters`}
+                Water: average {formatMetric(dailyLogReport.average_water_liters, 'L')} · total{' '}
+                {formatMetric(dailyLogReport.total_water_liters, 'L')}
               </p>
               <p>
-                Average mood (1 = bad, 5 = great):{' '}
-                {dailyLogReport.average_mood === null
-                  ? 'N/A'
-                  : `${dailyLogReport.average_mood} / 5`}
+                Mood average (1 = bad, 5 = great):{' '}
+                {formatMetric(dailyLogReport.average_mood, '/ 5')}
+              </p>
+              <p>
+                Sleep: average {formatMetric(dailyLogReport.average_sleep_minutes, 'min')} · total{' '}
+                {formatMetric(dailyLogReport.total_sleep_minutes, 'min')}
+              </p>
+              <p>
+                Sleep quality average (1 = bad, 5 = great):{' '}
+                {formatMetric(dailyLogReport.average_sleep_quality, '/ 5')}
+              </p>
+              <p>
+                Calories consumed: average{' '}
+                {formatMetric(dailyLogReport.average_calories_consumed)} · total{' '}
+                {formatMetric(dailyLogReport.total_calories_consumed)}
+              </p>
+              <p>
+                Protein: average {formatMetric(dailyLogReport.average_protein_g, 'g')} · total{' '}
+                {formatMetric(dailyLogReport.total_protein_g, 'g')}
+              </p>
+              <p>
+                Carbs: average {formatMetric(dailyLogReport.average_carbs_g, 'g')} · total{' '}
+                {formatMetric(dailyLogReport.total_carbs_g, 'g')}
+              </p>
+              <p>
+                Fat: average {formatMetric(dailyLogReport.average_fat_g, 'g')} · total{' '}
+                {formatMetric(dailyLogReport.total_fat_g, 'g')}
+              </p>
+              <p>
+                Exercise calories burned: average{' '}
+                {formatMetric(dailyLogReport.average_exercise_calories_burned)} · total{' '}
+                {formatMetric(dailyLogReport.total_exercise_calories_burned)}
+              </p>
+              <p>
+                Exercise duration: average{' '}
+                {formatMetric(dailyLogReport.average_exercise_duration_minutes, 'min')} · total{' '}
+                {formatMetric(dailyLogReport.total_exercise_duration_minutes, 'min')}
               </p>
             </div>
           </div>

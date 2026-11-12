@@ -1,6 +1,6 @@
 const MOODS = ['bad', 'poor', 'average', 'good', 'great'];
 const SLEEP_TYPES = ['nap', 'night'];
-const SLEEP_QUALITIES = ['poor', 'fair', 'good', 'excellent'];
+const SLEEP_QUALITIES = ['bad', 'poor', 'good', 'average', 'great'];
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 const BODY_FOCUS_AREAS = ['upper body', 'lower body', 'core', 'full body', 'cardio'];
 

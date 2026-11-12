@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { apiRequest } from '../api.js';
 import { MEAL_TYPES, MOODS, SLEEP_QUALITIES, SLEEP_TYPES } from '../constants.js';
-import { exerciseTime, localDateTime } from '../dateTime.js';
+import { exerciseTime } from '../dateTime.js';
 import ExerciseMovePicker from './ExerciseMovePicker.jsx';
 import MealFoodPicker from './MealFoodPicker.jsx';
 
@@ -10,6 +10,9 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
   const [editingSleep, setEditingSleep] = useState(null);
   const [editingMeal, setEditingMeal] = useState(null);
   const [editingExercise, setEditingExercise] = useState(null);
+  const [addingSleep, setAddingSleep] = useState(false);
+  const [addingMeal, setAddingMeal] = useState(false);
+  const [addingExercise, setAddingExercise] = useState(false);
 
   async function submitForm(event, url, method, buildBody, afterSave) {
     event.preventDefault();
@@ -39,8 +42,10 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
     return {
       day_date: log.date,
       start_time: data.get('start_time'),
-      duration_minutes: Number(data.get('duration_minutes')),
-      move_ids: data.getAll('move_ids').map(Number),
+      exercise_moves: data.getAll('move_ids').map((moveId) => ({
+        id: Number(moveId),
+        duration_minutes: Number(data.get(`duration_minutes_${moveId}`)),
+      })),
     };
   }
 
@@ -90,18 +95,34 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
             <button type="button" onClick={() => setEditingLog(false)}>Cancel</button>
           </form>
         ) : (
-          <>
+          <div className="daily-log-details">
             <p>Mood: {log.mood || 'Not set'}</p>
             <p>Steps: {log.steps}</p>
             <p>Water: {log.water_liters} liters</p>
             <p>Note: {log.note || 'No note added.'}</p>
+            <h5>Daily totals</h5>
+            <p>Sleep: {log.total_sleep_minutes} minutes</p>
+            <p>Calories consumed: {log.total_calories_consumed}</p>
+            <p>
+              Protein: {log.total_protein_g}g · Carbs: {log.total_carbs_g}g · Fat: {log.total_fat_g}g
+            </p>
+            <p>Exercise: {log.total_exercise_duration_minutes} minutes</p>
+            <p>Exercise calories burned: {log.total_exercise_calories_burned}</p>
             <button type="button" onClick={() => setEditingLog(true)}>Edit daily log</button>
-          </>
+          </div>
         )}
       </section>
 
       <section>
         <h4>Sleep logs</h4>
+        <button
+          type="button"
+          aria-expanded={addingSleep}
+          aria-controls={`add-sleep-${log.date}`}
+          onClick={() => setAddingSleep((open) => !open)}
+        >
+          {addingSleep ? 'Cancel adding sleep log' : 'Add sleep log'}
+        </button>
         {log.sleep_records.length === 0 && <p>No sleep logs.</p>}
         {log.sleep_records.map((sleep) => (
           <div key={sleep.id}>
@@ -114,7 +135,7 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
                   sleep_type: data.get('sleep_type'),
                   sleep_quality: data.get('sleep_quality'),
                   start_time: data.get('start_time'),
-                  end_time: data.get('end_time'),
+                  duration_minutes: Number(data.get('duration_minutes')),
                   day_date: log.date,
                 }),
                 () => setEditingSleep(null),
@@ -137,17 +158,18 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
                   Start:
                   <input
                     name="start_time"
-                    type="datetime-local"
-                    defaultValue={localDateTime(sleep.start_time)}
+                    type="time"
+                    defaultValue={sleep.start_time}
                     required
                   />
                 </label>
                 <label>
-                  End:
+                  Duration (minutes):
                   <input
-                    name="end_time"
-                    type="datetime-local"
-                    defaultValue={localDateTime(sleep.end_time)}
+                    name="duration_minutes"
+                    type="number"
+                    min="1"
+                    defaultValue={sleep.duration_minutes}
                     required
                   />
                 </label>
@@ -158,7 +180,7 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
               <>
                 <p>
                   {sleep.sleep_type} · {sleep.sleep_quality} ·{' '}
-                  {localDateTime(sleep.start_time)} to {localDateTime(sleep.end_time)}
+                  {sleep.start_time} · {sleep.duration_minutes} minutes
                 </p>
                 <button type="button" onClick={() => setEditingSleep(sleep.id)}>Edit</button>
                 <button
@@ -171,47 +193,63 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
             )}
           </div>
         ))}
-        <form onSubmit={(event) => submitForm(
-          event,
-          '/api/sleep_records',
-          'POST',
-          (data) => ({
-            day_date: log.date,
-            sleep_type: data.get('sleep_type'),
-            sleep_quality: data.get('sleep_quality'),
-            start_time: data.get('start_time'),
-            end_time: data.get('end_time'),
-          }),
-        )}>
-          <h5>Add sleep log</h5>
-          <label>
-            Type:
-            <select name="sleep_type" required defaultValue="night">
-              {SLEEP_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
-          </label>
-          <label>
-            Quality:
-            <select name="sleep_quality" required defaultValue="good">
-              {SLEEP_QUALITIES.map((quality) => (
-                <option key={quality} value={quality}>{quality}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Start:
-            <input name="start_time" type="datetime-local" required />
-          </label>
-          <label>
-            End:
-            <input name="end_time" type="datetime-local" required />
-          </label>
-          <button type="submit">Add sleep log</button>
-        </form>
+        {addingSleep && (
+          <form
+            id={`add-sleep-${log.date}`}
+            onSubmit={(event) => submitForm(
+              event,
+              '/api/sleep_records',
+              'POST',
+              (data) => ({
+                day_date: log.date,
+                sleep_type: data.get('sleep_type'),
+                sleep_quality: data.get('sleep_quality'),
+                start_time: data.get('start_time'),
+                duration_minutes: Number(data.get('duration_minutes')),
+              }),
+              () => setAddingSleep(false),
+            )}
+          >
+            <label>
+              Type:
+              <select name="sleep_type" required defaultValue="night">
+                {SLEEP_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+              </select>
+            </label>
+            <label>
+              Quality:
+              <select name="sleep_quality" required defaultValue="good">
+                {SLEEP_QUALITIES.map((quality) => (
+                  <option key={quality} value={quality}>{quality}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Start time:
+              <input name="start_time" type="time" required />
+            </label>
+            <label>
+              Duration (minutes):
+              <input name="duration_minutes" type="number" min="1" required />
+            </label>
+            <button type="submit">Save sleep log</button>
+            <button type="button" onClick={() => setAddingSleep(false)}>Cancel</button>
+          </form>
+        )}
       </section>
 
       <section>
         <h4>Meals</h4>
+        {availableMealTypes.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={addingMeal}
+            aria-controls={`add-meal-${log.date}`}
+            onClick={() => setAddingMeal((open) => !open)}
+          >
+            {addingMeal ? 'Cancel adding meal' : 'Add meal'}
+          </button>
+        )}
         {log.meals.length === 0 && <p>No meals logged.</p>}
         {log.meals.map((meal) => (
           <div key={meal.id}>
@@ -265,27 +303,41 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
             <MealFoodPicker meal={meal} foods={foods} runMutation={runMutation} />
           </div>
         ))}
-        {availableMealTypes.length > 0 && <form onSubmit={(event) => submitForm(
-          event,
-          '/api/meals',
-          'POST',
-          (data) => ({ day_date: log.date, meal_type: data.get('meal_type') }),
-        )}>
-          <h5>Add meal</h5>
-          <label>
-            Type:
-            <select name="meal_type" required defaultValue={availableMealTypes[0]}>
-              {availableMealTypes.map((type) => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </label>
-          <button type="submit">Add meal</button>
-        </form>}
+        {availableMealTypes.length > 0 && addingMeal && (
+          <form
+            id={`add-meal-${log.date}`}
+            onSubmit={(event) => submitForm(
+              event,
+              '/api/meals',
+              'POST',
+              (data) => ({ day_date: log.date, meal_type: data.get('meal_type') }),
+              () => setAddingMeal(false),
+            )}
+          >
+            <label>
+              Type:
+              <select name="meal_type" required defaultValue={availableMealTypes[0]}>
+                {availableMealTypes.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </label>
+            <button type="submit">Save meal</button>
+            <button type="button" onClick={() => setAddingMeal(false)}>Cancel</button>
+          </form>
+        )}
       </section>
 
       <section>
         <h4>Exercises</h4>
+        <button
+          type="button"
+          aria-expanded={addingExercise}
+          aria-controls={`add-exercise-${log.date}`}
+          onClick={() => setAddingExercise((open) => !open)}
+        >
+          {addingExercise ? 'Cancel adding exercise' : 'Add exercise'}
+        </button>
         {log.exercises.length === 0 && <p>No exercises logged.</p>}
         {log.exercises.map((exercise) => (
           <div key={exercise.id}>
@@ -306,16 +358,6 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
                     required
                   />
                 </label>
-                <label>
-                  Duration (minutes):
-                  <input
-                    name="duration_minutes"
-                    type="number"
-                    min="1"
-                    defaultValue={exercise.duration_minutes}
-                    required
-                  />
-                </label>
                 <ExerciseMovePicker
                   exerciseMoves={exerciseMoves}
                   initialSelection={exercise.exercise_moves}
@@ -326,10 +368,10 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
             ) : (
               <>
                 <p>
-                  {exerciseTime(exercise.start_time)} · {exercise.duration_minutes} minutes
-                </p>
-                <p>
-                  Moves: {exercise.exercise_moves.map((move) => move.name).join(', ') || 'None'}
+                  {exerciseTime(exercise.start_time)} ·{' '}
+                  {exercise.exercise_moves
+                    .map((move) => `${move.name}: ${move.duration_minutes} min`)
+                    .join(', ') || 'No moves'}
                 </p>
                 <button type="button" onClick={() => setEditingExercise(exercise.id)}>
                   Edit exercise
@@ -344,24 +386,26 @@ function DailyLogDetails({ log, foods, exerciseMoves, runMutation }) {
             )}
           </div>
         ))}
-        <form onSubmit={(event) => submitForm(
-          event,
-          '/api/exercises',
-          'POST',
-          exerciseBody,
-        )}>
-          <h5>Add exercise</h5>
-          <label>
-            Start:
-            <input name="start_time" type="time" required />
-          </label>
-          <label>
-            Duration (minutes):
-            <input name="duration_minutes" type="number" min="1" required />
-          </label>
-          <ExerciseMovePicker exerciseMoves={exerciseMoves} />
-          <button type="submit">Add exercise</button>
-        </form>
+        {addingExercise && (
+          <form
+            id={`add-exercise-${log.date}`}
+            onSubmit={(event) => submitForm(
+              event,
+              '/api/exercises',
+              'POST',
+              exerciseBody,
+              () => setAddingExercise(false),
+            )}
+          >
+            <label>
+              Start:
+              <input name="start_time" type="time" required />
+            </label>
+            <ExerciseMovePicker exerciseMoves={exerciseMoves} />
+            <button type="submit">Save exercise</button>
+            <button type="button" onClick={() => setAddingExercise(false)}>Cancel</button>
+          </form>
+        )}
       </section>
 
     </div>

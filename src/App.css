@@ -1,9 +1,6 @@
 .add-log-form {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 20px;
+  display: grid;
+  gap: 12px;
 }
 
 .navbar,
@@ -25,11 +22,20 @@
   margin-bottom: 24px;
 }
 
+.add-log-container > h2 {
+  margin: 0 0 12px;
+}
+
 .add-log-regular {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+  gap: 10px;
   align-items: end;
+}
+
+.add-log-regular label {
+  display: grid;
+  gap: 4px;
 }
 
 .daily-logs-header {
@@ -91,9 +97,8 @@
 }
 
 .daily-log-expanded {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   gap: 20px;
 }
 
@@ -152,8 +157,7 @@
 }
 
 @media (max-width: 760px) {
-  .daily-logs-results,
-  .daily-log-expanded {
+  .daily-logs-results {
     grid-template-columns: minmax(0, 1fr);
   }
 
