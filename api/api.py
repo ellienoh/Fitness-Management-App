@@ -3,11 +3,9 @@ from flask_migrate import Migrate
 
 if __package__:
     from .extensions import db
-    from .models import DailyLog, Exercise, Exercise_Move, Food, Meal, Sleep
     from .routes import api_blueprint
 else:
     from extensions import db
-    from models import DailyLog, Exercise, Exercise_Move, Food, Meal, Sleep
     from routes import api_blueprint
 
 

@@ -3,8 +3,32 @@ import { apiRequest } from '../api.js';
 import { BODY_FOCUS_AREAS } from '../constants.js';
 
 function ExerciseMovesView({ exerciseMoves, runMutation }) {
+  const [search, setSearch] = useState('');
+  const [searchResult, setSearchResult] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
   const [bodyFocusFilter, setBodyFocusFilter] = useState('');
   const [editingMove, setEditingMove] = useState(null);
+
+  const filteredMoves = searchResult?.source === exerciseMoves ? searchResult.moves : [];
+
+  async function searchMoves(event) {
+    event.preventDefault();
+    const searchParams = new URLSearchParams();
+    searchParams.set('q', search.trim());
+    if (bodyFocusFilter) searchParams.set('body_focus', bodyFocusFilter);
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const data = await apiRequest(`/api/exercise_moves?${searchParams.toString()}`);
+      setSearchResult({ source: exerciseMoves, moves: data.exercise_moves });
+    } catch (error) {
+      console.error('Error searching exercise moves:', error);
+      setSearchError(error.message);
+    } finally {
+      setSearching(false);
+    }
+  }
 
   async function submitMove(event, url, method, buildBody, afterSave) {
     event.preventDefault();
@@ -23,32 +47,41 @@ function ExerciseMovesView({ exerciseMoves, runMutation }) {
     }
   }
 
-  const filteredMoves = exerciseMoves.filter(
-    (move) => !bodyFocusFilter || move.body_focus === bodyFocusFilter,
-  );
-
   return (
     <section className="exercise-moves-container">
       <div className="exercise-moves-header">
         <h2>Exercise Moves</h2>
-        <label>
-          Filter by body focus:
-          <select
-            className="filter-dropdown"
-            value={bodyFocusFilter}
-            onChange={(event) => setBodyFocusFilter(event.target.value)}
-          >
-            <option value="">All body focus areas</option>
-            {BODY_FOCUS_AREAS.map((focus) => (
-              <option key={focus} value={focus}>{focus}</option>
-            ))}
-          </select>
-        </label>
+        <form onSubmit={searchMoves}>
+          <label>
+            Search exercise moves:
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name"
+            />
+          </label>
+          <label>
+            Filter by body focus:
+            <select
+              className="filter-dropdown"
+              value={bodyFocusFilter}
+              onChange={(event) => setBodyFocusFilter(event.target.value)}
+            >
+              <option value="">All body focus areas</option>
+              {BODY_FOCUS_AREAS.map((focus) => (
+                <option key={focus} value={focus}>{focus}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={searching}>
+            {searching ? 'Searching...' : 'Search'}
+          </button>
+        </form>
       </div>
+      {searchError && <p className="error">{searchError}</p>}
       {filteredMoves.length === 0 ? (
-        <p>{exerciseMoves.length === 0
-          ? 'No exercise moves have been created.'
-          : 'No exercise moves match this body focus.'}</p>
+        <p>No exercise moves match this search.</p>
       ) : filteredMoves.map((move) => (
         <div className="exercise-move" key={move.id}>
           {editingMove === move.id ? (

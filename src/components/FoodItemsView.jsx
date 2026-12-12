@@ -3,7 +3,29 @@ import { apiRequest } from '../api.js';
 
 function FoodItemsView({ foods, runMutation }) {
   const [search, setSearch] = useState('');
+  const [searchResult, setSearchResult] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
   const [editingFood, setEditingFood] = useState(null);
+
+  const filteredFoods = searchResult?.source === foods ? searchResult.foods : [];
+
+  async function searchFoods(event) {
+    event.preventDefault();
+    const searchParams = new URLSearchParams();
+    searchParams.set('q', search.trim());
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const data = await apiRequest(`/api/foods?${searchParams.toString()}`);
+      setSearchResult({ source: foods, foods: data.foods });
+    } catch (error) {
+      console.error('Error searching food items:', error);
+      setSearchError(error.message);
+    } finally {
+      setSearching(false);
+    }
+  }
 
   async function submitFood(event, url, method, buildBody, afterSave) {
     event.preventDefault();
@@ -32,29 +54,28 @@ function FoodItemsView({ foods, runMutation }) {
     }
   }
 
-  const searchTerms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const filteredFoods = foods.filter((food) => (
-    searchTerms.every((term) => food.name.toLocaleLowerCase().includes(term))
-  ));
-
   return (
     <section className="food-items-container">
       <div className="food-items-header">
         <h2>Food Items</h2>
-        <label>
-          Search food items:
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name"
-          />
-        </label>
+        <form onSubmit={searchFoods}>
+          <label>
+            Search food items:
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name"
+            />
+          </label>
+          <button type="submit" disabled={searching}>
+            {searching ? 'Searching...' : 'Search'}
+          </button>
+        </form>
       </div>
+      {searchError && <p className="error">{searchError}</p>}
       {filteredFoods.length === 0 ? (
-        <p>{foods.length === 0
-          ? 'No food items have been created.'
-          : 'No food items match this search.'}</p>
+        <p>No food items match this search.</p>
       ) : (
         <table>
           <thead>

@@ -34,6 +34,9 @@ class Meal(db.Model):
     food_items = db.relationship(
         "Food", secondary="meal_food", backref="meals"
     )
+    __table_args__ = (
+        db.Index("index_meal_day_date_meal_type", "day_date", "meal_type"),
+    )
 
 
 class Food(db.Model):
@@ -43,6 +46,9 @@ class Food(db.Model):
     protein_g = db.Column(db.Integer, nullable=False)
     carbs_g = db.Column(db.Integer, nullable=False)
     fat_g = db.Column(db.Integer, nullable=False)
+    __table_args__ = (
+        db.Index("index_food_name", "name"),
+    )
 
 
 class Sleep(db.Model):
@@ -53,6 +59,9 @@ class Sleep(db.Model):
     start_time = db.Column(db.DateTime, nullable=False)
     end_time = db.Column(db.DateTime, nullable=False)
     sleep_quality = db.Column(db.String(20), nullable=False)
+    __table_args__ = (
+        db.Index("index_sleep_day_date_start_time", "day_date", "start_time"),
+    )
 
 
 class Exercise(db.Model):
@@ -62,6 +71,9 @@ class Exercise(db.Model):
     start_time = db.Column(db.DateTime, nullable=False)
     exercise_moves = db.relationship(
         "Exercise_Move", secondary="exercise_move_assignment", back_populates="exercises"
+    )
+    __table_args__ = (
+        db.Index("index_exercise_day_date", "day_date"),
     )
 
 
@@ -73,12 +85,17 @@ class Exercise_Move(db.Model):
     exercises = db.relationship(
         "Exercise", secondary="exercise_move_assignment", back_populates="exercise_moves"
     )
+    __table_args__ = (
+        db.Index("index_exercise_move_name", "name"),
+        db.Index("index_exercise_move_body_focus_name", "body_focus", "name"),
+    )
 
 
 table_meal_food = db.Table(
     "meal_food",
     db.Column("meal_id", db.Integer, db.ForeignKey("meal.id"), primary_key=True),
     db.Column("food_id", db.Integer, db.ForeignKey("food.id"), primary_key=True),
+    db.Index("index_meal_food_food_id", "food_id"),
 )
 
 table_exercise_move = db.Table(
@@ -92,5 +109,6 @@ table_exercise_move = db.Table(
     ),
     db.Column(
         "duration_minutes", db.Integer, nullable=False
-    )
+    ),
+    db.Index("index_exercise_move_assignment_move_id", "exercise_move_id"),
 )

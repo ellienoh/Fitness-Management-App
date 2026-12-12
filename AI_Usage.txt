@@ -1,0 +1,8 @@
+Copilot was used for assistance in debugging and giving code snippet examples for how to write SQLAlchemy code,
+which I used as a basis for programming the rest of the endpoints in routes.py, since I am not very familiar with SQLAlchemy.
+Examples of what I used Copilot for in terms of debugging include errors from database migrations.
+I also used it to help format the frontend html and css in terms of spacing. I did not ask it for particular css styling outside of that,
+since I'm focused on functionality for right now. 
+When Copilot outputted a changes or additions to the code, I would review it piece by piece and do manual testing. If it worked with no issues
+and did not intrude upon existing code, I would leave it be. Most of the time, though, I would make note of its code suggestions and modify
+it or outright reject it when it was providing an unsatisfactory output. In short, I used Copilot mostly as a guide and debugging tool.

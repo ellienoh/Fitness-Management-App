@@ -1,7 +1,13 @@
 import { useState } from 'react';
+import { apiRequest } from '../api.js';
+import { BODY_FOCUS_AREAS } from '../constants.js';
 
 function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
   const [search, setSearch] = useState('');
+  const [bodyFocus, setBodyFocus] = useState('');
+  const [searchResult, setSearchResult] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(null);
   const [selectedIds, setSelectedIds] = useState(
     initialSelection.map((move) => String(move.id)),
   );
@@ -13,14 +19,28 @@ function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
       ]),
     ),
   );
-  const searchTerms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const matchingMoves = exerciseMoves.filter((move) => {
-    const searchableText = `${move.name} ${move.body_focus}`.toLocaleLowerCase();
-    return searchTerms.every((term) => searchableText.includes(term));
-  });
+
+  const matchingMoves = searchResult?.source === exerciseMoves ? searchResult.moves : [];
   const selectedMoves = exerciseMoves.filter(
     (move) => selectedIds.includes(String(move.id)),
   );
+
+  async function searchExerciseMoves() {
+    const searchParams = new URLSearchParams();
+    searchParams.set('q', search.trim());
+    if (bodyFocus) searchParams.set('body_focus', bodyFocus);
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const data = await apiRequest(`/api/exercise_moves?${searchParams.toString()}`);
+      setSearchResult({ source: exerciseMoves, moves: data.exercise_moves });
+    } catch (error) {
+      console.error('Error searching exercise moves for exercise:', error);
+      setSearchError(error.message);
+    } finally {
+      setSearching(false);
+    }
+  }
 
   function toggleMove(moveId) {
     const id = String(moveId);
@@ -39,15 +59,33 @@ function ExerciseMovePicker({ exerciseMoves, initialSelection = [] }) {
 
   return (
     <div className="exercise-move-picker">
-      <label>
-        Search exercise moves:
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by name or body focus"
-        />
-      </label>
+      <div className="exercise-move-search">
+        <label>
+          Search exercise moves:
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by name"
+          />
+        </label>
+        <label>
+          Filter by body focus:
+          <select
+            value={bodyFocus}
+            onChange={(event) => setBodyFocus(event.target.value)}
+          >
+            <option value="">All body focus areas</option>
+            {BODY_FOCUS_AREAS.map((focus) => (
+              <option key={focus} value={focus}>{focus}</option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={searchExerciseMoves} disabled={searching}>
+          {searching ? 'Searching...' : 'Search'}
+        </button>
+      </div>
+      {searchError && <p className="error">{searchError}</p>}
       {selectedIds.map((id) => (
         <input key={id} type="hidden" name="move_ids" value={id} />
       ))}

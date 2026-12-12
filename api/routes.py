@@ -2,6 +2,7 @@ from datetime import date, datetime, time, timedelta
 from math import isfinite
 
 from flask import Blueprint, request
+from sqlalchemy import func
 
 if __package__:
     from .extensions import db
@@ -34,6 +35,27 @@ SLEEP_TYPES = ["nap", "night"]
 SLEEP_QUALITIES = ["bad", "poor", "good", "average", "great"]
 MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"]
 BODY_FOCUS_AREAS = ["upper body", "lower body", "core", "full body", "cardio"]
+
+measured_totals = (
+    "steps",
+    "water_liters",
+    "total_sleep_minutes",
+    "total_calories_consumed",
+    "total_protein_g",
+    "total_carbs_g",
+    "total_fat_g",
+    "total_exercise_calories_burned",
+    "total_exercise_duration_minutes",
+)
+
+string_to_scores = {
+    "bad": 1,
+    "poor": 2,
+    "average": 3,
+    "good": 4,
+    "great": 5,
+}
+    
 
 
 def serialize_daily_log(daily_log):
@@ -129,6 +151,11 @@ def serialize_exercise(exercise):
         ),
     }
 
+def average(values):
+    return round(sum(values) / len(values), 2) if values else None
+
+def report_suffix(key):
+    return key.removeprefix("total_") if key.startswith("total_") else key
 
 def serialize_exercise_move(exercise_move):
     return {
@@ -141,36 +168,36 @@ def serialize_exercise_move(exercise_move):
 
 def parse_date(value):
     if not isinstance(value, str):
-        raise ValueError("Date must use YYYY-MM-DD format.")
+        raise TypeError("Date must use YYYY-MM-DD format.")
     return date.fromisoformat(value)
 
 
 def parse_datetime(value):
     if not isinstance(value, str):
-        raise ValueError("Date and time must use ISO format.")
+        raise TypeError("Date and time must use ISO format.")
     return datetime.fromisoformat(value)
 
 
 def parse_sleep_start_time(value, log_date):
     if not isinstance(value, str):
-        raise ValueError("Sleep start time must use HH:MM format.")
+        raise TypeError("Sleep start time must use HH:MM format.")
     return datetime.combine(log_date, time.fromisoformat(value))
 
 
 def parse_sleep_duration(value):
     duration_minutes = int(value)
     if duration_minutes <= 0:
-        raise ValueError("Sleep duration must be greater than zero.")
+        raise TypeError("Sleep duration must be greater than zero.")
     return duration_minutes
 
 
 def parse_exercise_start_time(value, log_date):
     if not isinstance(value, str):
-        raise ValueError("Exercise start time must use HH:MM format.")
+        raise TypeError("Exercise start time must use HH:MM format.")
     if "T" in value or " " in value:
         start_time = parse_datetime(value)
         if start_time.date() != log_date:
-            raise ValueError("Exercise start time must be on the daily log date.")
+            raise TypeError("Exercise start time must be on the daily log date.")
         return start_time
     return datetime.combine(log_date, time.fromisoformat(value))
 
@@ -232,7 +259,7 @@ def get_daily_logs():
             if request.args.get("max_exercise_duration")
             else None
         )
-    except ValueError:
+    except TypeError:
         return {"error": "Invalid filter value."}, 400
     mood = request.args.get("mood")
 
@@ -280,71 +307,38 @@ def get_daily_logs():
         return {"error": "Invalid sort order."}, 400
 
     logs_query = DailyLog.query
-    if start_date:
-        logs_query = logs_query.filter(DailyLog.date >= start_date)
-    if end_date:
-        logs_query = logs_query.filter(DailyLog.date <= end_date)
-    if min_steps is not None:
-        logs_query = logs_query.filter(DailyLog.steps >= min_steps)
-    if max_steps is not None:
-        logs_query = logs_query.filter(DailyLog.steps <= max_steps)
-    if min_water is not None:
-        logs_query = logs_query.filter(DailyLog.water_liters >= min_water)
-    if max_water is not None:
-        logs_query = logs_query.filter(DailyLog.water_liters <= max_water)
+    if start_date: logs_query = logs_query.filter(DailyLog.date >= start_date)
+    if end_date: logs_query = logs_query.filter(DailyLog.date <= end_date)
+    if min_steps: logs_query = logs_query.filter(DailyLog.steps >= min_steps)
+    if max_steps: logs_query = logs_query.filter(DailyLog.steps <= max_steps)
+    if min_water: logs_query = logs_query.filter(DailyLog.water_liters >= min_water)
+    if max_water: logs_query = logs_query.filter(DailyLog.water_liters <= max_water)
 
-    daily_logs = logs_query.order_by(
-        DailyLog.date.asc() if sort_order == "date_asc" else DailyLog.date.desc()
-    ).all()
+    daily_logs = logs_query.order_by(DailyLog.date.asc() if sort_order == "date_asc" else DailyLog.date.desc()).all()
     serialized_logs = [serialize_daily_log(log) for log in daily_logs]
+
     if mood:
         serialized_logs = [log for log in serialized_logs if log["mood"] == mood]
-    if min_sleep_duration is not None:
+    if min_sleep_duration:
         serialized_logs = [
             log for log in serialized_logs
             if log["total_sleep_minutes"] >= min_sleep_duration
         ]
-    if max_sleep_duration is not None:
+    if max_sleep_duration:
         serialized_logs = [
             log for log in serialized_logs
             if log["total_sleep_minutes"] <= max_sleep_duration
         ]
-    if min_exercise_duration is not None:
+    if min_exercise_duration:
         serialized_logs = [
             log for log in serialized_logs
             if log["total_exercise_duration_minutes"] >= min_exercise_duration
         ]
-    if max_exercise_duration is not None:
+    if max_exercise_duration:
         serialized_logs = [
             log for log in serialized_logs
             if log["total_exercise_duration_minutes"] <= max_exercise_duration
         ]
-    mood_scores = {
-        "bad": 1,
-        "poor": 2,
-        "average": 3,
-        "good": 4,
-        "great": 5,
-    }
-    sleep_quality_scores = mood_scores
-
-    def average(values):
-        return round(sum(values) / len(values), 2) if values else None
-
-    measured_totals = (
-        "steps",
-        "water_liters",
-        "total_sleep_minutes",
-        "total_calories_consumed",
-        "total_protein_g",
-        "total_carbs_g",
-        "total_fat_g",
-        "total_exercise_calories_burned",
-        "total_exercise_duration_minutes",
-    )
-
-    def report_suffix(key):
-        return key[6:] if key.startswith("total_") else key
 
     report = {
         f"average_{report_suffix(key)}": average([log[key] for log in serialized_logs])
@@ -352,16 +346,16 @@ def get_daily_logs():
     }
     report["average_mood"] = average(
         [
-            mood_scores[log["mood"]]
+            string_to_scores[log["mood"]]
             for log in serialized_logs
-            if log["mood"] in mood_scores
+            if log["mood"] in string_to_scores
         ]
     )
     sleep_quality_values = [
-        sleep_quality_scores[sleep["sleep_quality"]]
+        string_to_scores[sleep["sleep_quality"]]
         for log in serialized_logs
         for sleep in log["sleep_records"]
-        if sleep["sleep_quality"] in sleep_quality_scores
+        if sleep["sleep_quality"] in string_to_scores
     ]
     report["average_sleep_quality"] = average(sleep_quality_values)
     report.update(
@@ -704,7 +698,16 @@ def remove_food_from_meal(meal_id, food_id):
 
 @api_blueprint.route("/api/foods", methods=["GET"])
 def get_foods():
-    foods = Food.query.order_by(Food.name).all()
+    foods_query = Food.query
+    search_value = request.args.get("q")
+    if search_value is not None and not search_value.strip():
+        return {"foods": []}
+    search_terms = search_value.strip().casefold().split() if search_value else []
+    for term in search_terms:
+        foods_query = foods_query.filter(
+            func.lower(Food.name).contains(term, autoescape=True)
+        )
+    foods = foods_query.order_by(Food.name).all()
     return {"foods": [serialize_food(food) for food in foods]}
 
 
@@ -772,11 +775,11 @@ def delete_food(food_id):
 
 def validate_exercise_move_ids(move_ids):
     if not isinstance(move_ids, list):
-        raise ValueError("Exercise move IDs must be a list.")
+        raise TypeError("Exercise move IDs must be a list.")
     try:
         normalized_ids = {int(move_id) for move_id in move_ids}
     except (TypeError, ValueError):
-        raise ValueError("Exercise move IDs must be integers.") from None
+        raise TypeError("Exercise move IDs must be integers.") from None
     exercise_moves = Exercise_Move.query.filter(
         Exercise_Move.id.in_(normalized_ids)
     ).all()
@@ -928,7 +931,23 @@ def delete_exercise(exercise_id):
 
 @api_blueprint.route("/api/exercise_moves", methods=["GET"])
 def get_exercise_moves():
-    exercise_moves = Exercise_Move.query.order_by(Exercise_Move.name).all()
+    exercise_moves_query = Exercise_Move.query
+    search_value = request.args.get("q")
+    search_terms = search_value.strip().casefold().split() if search_value else []
+    body_focus = request.args.get("body_focus", "").strip()
+    if body_focus and body_focus not in BODY_FOCUS_AREAS:
+        return {"error": "Invalid exercise body focus."}, 400
+    if search_value is not None and not search_value.strip() and not body_focus:
+        return {"exercise_moves": []}
+    for term in search_terms:
+        exercise_moves_query = exercise_moves_query.filter(
+            func.lower(Exercise_Move.name).contains(term, autoescape=True)
+        )
+    if body_focus:
+        exercise_moves_query = exercise_moves_query.filter(
+            Exercise_Move.body_focus == body_focus
+        )
+    exercise_moves = exercise_moves_query.order_by(Exercise_Move.name).all()
     return {"exercise_moves": [serialize_exercise_move(move) for move in exercise_moves]}
 
 

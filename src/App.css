@@ -14,16 +14,16 @@
 .view-navigation {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .add-log-container {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .add-log-container > h2 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
 }
 
 .add-log-regular {
@@ -42,7 +42,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .daily-logs-container {
@@ -53,7 +54,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
   align-items: start;
-  gap: 24px;
+  gap: 18px;
 }
 
 .daily-logs-listing {
@@ -64,8 +65,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   align-items: end;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .daily-logs-report {
@@ -75,8 +76,8 @@
 
 .daily-log {
   display: block;
-  margin-bottom: 20px;
-  padding: 10px;
+  margin-bottom: 12px;
+  padding: 8px;
   border: 1px solid #ccc;
   border-radius: 5px;
   background-color: #f9f9f9;
@@ -93,13 +94,23 @@
 .daily-log-details {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 4px 16px;
+  align-items: flex-start;
+}
+
+.daily-log-details h5 {
+  flex-basis: 100%;
+  margin: 8px 0 4px;
+}
+
+.daily-log-details > p {
+  margin: 0;
 }
 
 .daily-log-expanded {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .daily-log-expanded > section {
@@ -108,7 +119,7 @@
 
 .daily-log-expanded form {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .daily-log-expanded label {
@@ -122,12 +133,13 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .food-items-container table {
   width: 100%;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   border-collapse: collapse;
 }
 
@@ -142,18 +154,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
-  gap: 12px;
+  gap: 10px;
 }
 
 .exercise-moves-container > form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   align-items: end;
-  gap: 12px;
+  gap: 10px;
 }
 
 .add-log-sleep {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 @media (max-width: 760px) {
